@@ -52,18 +52,31 @@ docker-compose up --build
 
 1. Navigate to http://localhost:8000/dashboard
 2. Select a crypto symbol, time range & defi protocol
-3. View:
+<br><br>
+<img width="1256" height="226" alt="image" src="https://github.com/user-attachments/assets/0a508f3e-4ef5-42c7-8cca-1e05c2fd3396" />
+<br><br>
+4. View:
    - Lates price for the chosen symbol
    - Price changes in the last 1, 7 & 30 days in percentage
    - TVL
+   <br><br>
+   <img width="1000" height="260" alt="image" src="https://github.com/user-attachments/assets/5123dedb-c79d-4dad-b889-a7f8f6bbcadf" />
+    <br><br>
    - Interactive historical price chart for the selected symbol
+   <br><br>
+   <img width="986" height="664" alt="image" src="https://github.com/user-attachments/assets/6a403605-0e7e-4cff-a50d-987aaa48dd4a" />
+
 
 ## 📜 API Documentation
 
 A comprehensive & interactive API documentation by navigating to the Swagger UI at: http://localhost:8000/docs
+<br><br>
+<img width="1456" height="628" alt="image" src="https://github.com/user-attachments/assets/8c09da0a-91f2-46c0-9dd0-ff896ed4aef0" />
+
 
 ## 🛠️ Next Steps
 
 - SQL DB integration for persistent data storage
 - Add user authentication & session management
 - Add unit testing
+
