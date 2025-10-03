@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Crypto Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 text-gray-800">
+<nav class="bg-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
+        <h1 class="text-xl font-bold text-indigo-600">Crypto Dashboard</h1>
+        <span class="text-sm text-gray-500">Powered by FastAPI</span>
+    </div>
+</nav>
+
+<main class="max-w-5xl mx-auto mt-8 px-4">
+    <div class="bg-white shadow rounded-xl p-6 mb-6 flex flex-col sm:flex-row justify-between gap-2">
+        <div>
+            <label for="symbol" class="block text-sm font-medium text-gray-700">Symbol</label>
+            <select id="symbol"
+                    class="mt-1 block w-48 rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm">
+                <option value="bitcoin">Bitcoin</option>
+                <option value="ethereum">Ethereum</option>
+            </select>
+        </div>
+        <div>
+            <label for="days" class="block text-sm font-medium text-gray-700">Time Range</label>
+            <select id="days"
+                    class="mt-1 block w-48 rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm">
+                <option value="1">1 Day</option>
+                <option value="7">7 Days</option>
+                <option value="30">30 Days</option>
+            </select>
+        </div>
+        <div>
+            <label for="protocol" class="block text-sm font-medium text-gray-700">DeFi Protocol</label>
+            <select id="protocol"
+                    class="mt-1 block w-48 rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm">
+                <option value="aave">Aave</option>
+                <option value="uniswap">Uniswap</option>
+                <option value="morpho">Morpho</option>
+                <option value="lido">Lido</option>
+            </select>
+        </div>
+    </div>
+
+    <div id="price-card" class="bg-white shadow rounded-xl p-6 mb-6 flex justify-between items-center">
+        <div>
+            <h2 class="text-lg font-semibold">Latest Price</h2>
+            <p id="latest-price" class="text-2xl font-bold text-gray-900 mt-2">Loading...</p>
+        </div>
+        <div>
+            <h1 id="latest-price-label" class="text-4xl font-bold font-italic text-indigo-600"></h1>
+        </div>
+        <div id="price-change" class="text-sm font-medium"></div>
+    </div>
+
+    <div id="tvl-card" class="bg-white shadow rounded-xl p-6 mb-6 flex justify-between items-center">
+      <div>
+        <h2 class="text-lg font-semibold">Protocol TVL</h2>
+        <p id="tvl-value" class="text-2xl font-bold text-gray-900 mt-2">Loading...</p>
+      </div>
+      <div id="tvl-protocol" class="text-m font-semibold text-gray-600"></div>
+    </div>
+
+    <div class="bg-white shadow rounded-xl p-6">
+        <canvas id="priceChart" height="200"></canvas>
+    </div>
+</main>
+
+<script>
+    const symbolSelect = document.getElementById("symbol");
+    const daysSelect = document.getElementById("days");
+    const protocolSelect = document.getElementById("protocol");
+
+    const latestPriceLabel = document.getElementById("latest-price-label")
+    const latestPriceDiv = document.getElementById("latest-price");
+    const priceChangeDiv = document.getElementById("price-change");
+    const tvlValueDiv = document.getElementById("tvl-value");
+    const tvlProtocolDiv = document.getElementById("tvl-protocol");
+    const ctx = document.getElementById("priceChart").getContext("2d");
+
+    let chart;
+
+    async function fetchLatestPrice(symbol) {
+        const resp = await fetch(`/prices/${symbol}/latest`);
+        const data = await resp.json();
+        const price = data.latest_price.latest_price;
+
+        latestPriceLabel.textContent = `${symbol}`
+
+        latestPriceDiv.textContent = `$${price.toLocaleString(undefined, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        })}`;
+
+        const changes = [
+            {key: 'price_change_percentage_24h', label: '24h'},
+            {key: 'price_change_percentage_7d', label: '7d'},
+            {key: 'price_change_percentage_30d', label: '30d'}
+        ]
+
+        priceChangeDiv.innerHTML = '';
+
+        changes.forEach(change => {
+            const value = data.latest_price[change.key]
+            console.log(value)
+
+            const changeDiv = document.createElement('div');
+            changeDiv.classList.add('mx-2');
+
+            if (value !== undefined && value !== null) {
+                const formatted = value.toFixed(2);
+                changeDiv.innerHTML = formatted >= 0
+                    ? `<span class="text-green-600">▲ ${formatted}% (${change.label})</span>`
+                    : `<span class="text-red-600">▼ ${formatted}% (${change.label})</span>`;
+            } else {
+                changeDiv.textContent = '';
+            }
+            priceChangeDiv.appendChild(changeDiv);
+        });
+
+    }
+
+    async function fetchHistory(symbol, days) {
+        const resp = await fetch(`/prices/${symbol}/history?days=${days}`);
+        const data = await resp.json();
+        const priceArray = data.prices.prices;
+
+        return priceArray.map(p => ({
+            x: new Date(p[0]),
+            y: p[1]
+        }));
+    }
+
+    async function fetchTVL(protocol) {
+      const resp = await fetch(`/tvl/${protocol}/health`);
+      const data = await resp.json();
+      tvlValueDiv.textContent = `$${Number(data.tvl).toLocaleString(undefined, {maximumFractionDigits: 0})}`;
+      tvlProtocolDiv.textContent = `Protocol: ${data.protocol || protocol}`;
+    }
+
+    async function updateChart() {
+        const symbol = symbolSelect.value;
+        const days = daysSelect.value;
+        const protocol = protocolSelect.value;
+
+        await fetchLatestPrice(symbol);
+        await fetchTVL(protocol);
+        const history = await fetchHistory(symbol, days);
+
+        if (chart) chart.destroy();
+
+        chart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                datasets: [{
+                    label: `${symbol.toUpperCase()} Price (USD)`,
+                    data: history,
+                    borderColor: "rgba(99, 102, 241, 1)",
+                    backgroundColor: (context) => {
+                        const chart = context.chart;
+                        const {ctx, chartArea} = chart;
+                        if (!chartArea) return null;
+                        const gradient = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+                        gradient.addColorStop(0, "rgba(99, 102, 241, 0.4)");
+                        gradient.addColorStop(1, "rgba(255, 255, 255, 0)");
+                        return gradient;
+                    },
+                    fill: true,
+                    tension: 0.3,
+                    pointRadius: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                interaction: {
+                    mode: 'index',
+                    intersect: false,
+                },
+                plugins: {
+                    legend: {display: false},
+                    tooltip: {
+                        callbacks: {
+                            label: function (context) {
+                                return `$${context.parsed.y.toLocaleString()}`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        type: 'time',
+                        time: {
+                            unit: days === "1" ? "hour" : "day",
+                            tooltipFormat: 'MMM d, HH:mm'
+                        },
+                        title: {display: true, text: "Date"}
+                    },
+                    y: {
+                        beginAtZero: false,
+                        title: {display: true, text: "Price (USD)"},
+                        ticks: {
+                            callback: function (value) {
+                                return '$' + value.toLocaleString();
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // Initial load
+    updateChart();
+
+    // Update when selection changes
+    symbolSelect.addEventListener("change", updateChart);
+    daysSelect.addEventListener("change", updateChart);
+    protocolSelect.addEventListener("change", updateChart);
+</script>
+</body>
+</html>
